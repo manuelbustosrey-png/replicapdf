@@ -105,6 +105,8 @@ No hace falta Android Studio ni Java en tu equipo: GitHub Actions compila el APK
 1. Crea un repositorio en GitHub y sube este directorio (incluye `web/android` y `.github/workflows/android.yml`).
 2. En **Settings → Secrets and variables → Actions → Variables**, crea:
    - `API_URL`: URL pública del backend, por ejemplo `https://api.tudominio.com` (sin barra final).
+> El workflow usa **Java 21** (requerido por Capacitor 7).
+
 3. Publica una versión cambiando `VERSION` y haciendo tag:
 
 ```powershell
