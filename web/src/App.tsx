@@ -248,6 +248,7 @@ export default function App() {
 
   function renderWorkspace() {
     if (!selected) return null
+    const hideSidebar = sidebarHidden && selected.kind === 'pdf'
     const common = {
       file: selected,
       onOpenMenu: () => setSidebarOpen(true),
@@ -262,7 +263,8 @@ export default function App() {
             {...common}
             onOpenVersions={() => setVersionsId(selected.id)}
             onOpenMerge={() => setMergeOpen(true)}
-            sidebarHidden={sidebarHidden}
+            onUpload={handleUpload}
+            sidebarHidden={hideSidebar}
             onToggleSidebar={() => setSidebarHidden((prev) => !prev)}
           />
         )
@@ -281,7 +283,7 @@ export default function App() {
   }
 
   return (
-    <div className={`app-shell ${sidebarHidden ? 'sidebar-hidden' : ''}`}>
+    <div className={`app-shell ${sidebarHidden && selected?.kind === 'pdf' ? 'sidebar-hidden' : ''}`}>
       <Sidebar
         files={files}
         selectedId={selectedId}

@@ -17,6 +17,7 @@ import {
   Save,
   Scissors,
   Trash2,
+  Upload,
   Undo2,
   Wrench,
   ZoomIn,
@@ -38,6 +39,7 @@ interface Props {
   onOpenVersions: () => void
   onOpenMerge: () => void
   onOpenMenu: () => void
+  onUpload: (files: FileList | File[]) => void
   sidebarHidden: boolean
   onToggleSidebar: () => void
 }
@@ -57,6 +59,7 @@ export function PdfWorkspace({
   onOpenVersions,
   onOpenMerge,
   onOpenMenu,
+  onUpload,
   sidebarHidden,
   onToggleSidebar,
 }: Props) {
@@ -81,6 +84,7 @@ export function PdfWorkspace({
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
+  const uploadRef = useRef<HTMLInputElement>(null)
   const inFlight = useRef<Set<number>>(new Set())
 
   useEffect(() => {
@@ -272,6 +276,20 @@ export function PdfWorkspace({
           </div>
         </div>
         <div className="top-actions">
+          <input
+            ref={uploadRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files?.length) onUpload(e.target.files)
+              e.target.value = ''
+            }}
+          />
+          <button className="btn ghost" onClick={() => uploadRef.current?.click()} title="Subir PDF u otros archivos">
+            <Upload size={17} />
+            <span className="hide-mobile">Subir PDF</span>
+          </button>
           <button className="btn ghost" onClick={onOpenVersions} title="Historial de versiones">
             <History size={17} />
             <span className="hide-mobile">Versiones</span>
