@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import type { AlignMode, FitMode, PageData, PageInfo, PendingEdit, Span } from '../types'
 import { cssFont, previewMetrics } from '../lib/font'
-import type { PdfDocument } from '../lib/pdfjs'
+import type { PdfDocument, PdfPageProxy } from '../lib/pdfjs'
 
 interface Props {
   doc: PdfDocument
@@ -36,6 +36,7 @@ export function PdfPageView({
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const renderTaskRef = useRef<ReturnType<PdfPageProxy['render']> | null>(null)
   const cancelRef = useRef(false)
   const [rendered, setRendered] = useState(false)
   const [editing, setEditing] = useState<Span | null>(null)
@@ -54,6 +55,7 @@ export function PdfPageView({
     let active = true
     setRendered(false)
     const run = async () => {
+      let task: ReturnType<PdfPageProxy['render']> | null = null
       try {
         const page = await doc.getPage(info.index + 1)
         if (!active) return
@@ -65,21 +67,27 @@ export function PdfPageView({
         canvas.height = Math.max(1, Math.floor(viewport.height * dpr))
         canvas.style.width = `${viewport.width}px`
         canvas.style.height = `${viewport.height}px`
-        await page.render({
+        task = page.render({
           canvas,
           viewport,
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-        }).promise
+        })
+        renderTaskRef.current = task
+        await task.promise
         if (active) setRendered(true)
       } catch (error: any) {
         if (active && error?.name !== 'RenderingCancelledException') {
           console.warn('Render PDF:', error)
         }
+      } finally {
+        if (renderTaskRef.current === task) renderTaskRef.current = null
       }
     }
     void run()
     return () => {
       active = false
+      renderTaskRef.current?.cancel()
+      renderTaskRef.current = null
     }
   }, [doc, info.index, scale])
 

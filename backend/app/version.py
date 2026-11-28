@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "ReplicaPDF"
-APP_VERSION = os.environ.get("APP_VERSION", "1.0.0")
+APP_VERSION = os.environ.get("APP_VERSION", "1.0.1")
 
 _ROOT_VERSION = Path(__file__).resolve().parents[2] / "VERSION"
 if _ROOT_VERSION.exists():

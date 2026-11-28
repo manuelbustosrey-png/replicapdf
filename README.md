@@ -110,8 +110,8 @@ No hace falta Android Studio ni Java en tu equipo: GitHub Actions compila el APK
 3. Publica una versión cambiando `VERSION` y haciendo tag:
 
 ```powershell
-git add . && git commit -m "Release 1.0.0"
-git tag v1.0.0
+git add . && git commit -m "Release 1.0.1"
+git tag v1.0.1
 git push && git push --tags
 ```
 

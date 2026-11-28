@@ -9,7 +9,7 @@ services:
     volumes:
       - replicapdf-data:/app/backend/data
     environment:
-      APP_VERSION: ${APP_VERSION:-1.0.0}
+      APP_VERSION: ${APP_VERSION:-1.0.1}
       DATA_DIR: /app/backend/data
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-250}
       GITHUB_REPO: ${GITHUB_REPO:-}
