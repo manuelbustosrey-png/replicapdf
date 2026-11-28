@@ -19,6 +19,9 @@ web/android/.idea/
 web/android/app/src/main/assets/public/
 web/android/app/src/main/assets/capacitor.config.json
 
+# APK generados (se publican en GitHub Releases)
+*.apk
+
 # Sistema / IDE
 .DS_Store
 Thumbs.db
