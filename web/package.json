@@ -1,7 +1,7 @@
 {
   "name": "replicapdf",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "type": "module",
   "description": "Editor de PDF con fidelidad total: web (PWA) y Android (APK).",
   "scripts": {

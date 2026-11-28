@@ -10,6 +10,7 @@ interface Props {
   scale: number
   data?: PageData
   pending: PendingEdit[]
+  editable: boolean
   selectedKey: string | null
   onNeedData: (index: number) => void
   onSelect: (page: number, span: Span) => void
@@ -27,6 +28,7 @@ export function PdfPageView({
   scale,
   data,
   pending,
+  editable,
   selectedKey,
   onNeedData,
   onSelect,
@@ -113,6 +115,10 @@ export function PdfPageView({
     }
   }, [editing])
 
+  useEffect(() => {
+    if (!editable) setEditing(null)
+  }, [editable])
+
   function startEditing(span: Span) {
     const existing = pending.find((p) => spanKey(p.page, p.span) === spanKey(info.index, span))
     cancelRef.current = false
@@ -151,9 +157,9 @@ export function PdfPageView({
         </div>
       ) : null}
 
-      {rendered && spans.length ? (
+      {rendered && (editable || pending.length > 0) && spans.length ? (
         <div className="pdf-overlay" style={{ width, height }}>
-          {spans.map((span, index) => {
+          {editable ? spans.map((span, index) => {
             const key = spanKey(info.index, span)
             const isPending = pending.some((p) => p.key === key)
             if (isPending) return null
@@ -174,7 +180,7 @@ export function PdfPageView({
                 {span.text}
               </button>
             )
-          })}
+          }) : null}
 
           {pending.map((item) => {
             const [x0, y0, x1, y1] = item.span.bbox

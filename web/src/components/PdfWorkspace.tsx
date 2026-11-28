@@ -9,6 +9,7 @@ import {
   Layers3,
   Maximize2,
   Menu,
+  Pencil,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -26,7 +27,7 @@ import { api, contentUrl, download } from '../lib/api'
 import { clamp } from '../lib/format'
 import { loadPdf, type PdfDocument } from '../lib/pdfjs'
 import { PdfPageView, spanKey } from './PdfPageView'
-import { SpanInspector, type Selection } from './SpanInspector'
+import { type Selection } from './SpanInspector'
 import { ThumbRail } from './ThumbRail'
 import { ConfirmDialog, Modal, Spinner } from './ui'
 
@@ -37,6 +38,8 @@ interface Props {
   onOpenVersions: () => void
   onOpenMerge: () => void
   onOpenMenu: () => void
+  sidebarHidden: boolean
+  onToggleSidebar: () => void
 }
 
 interface ConfirmState {
@@ -54,6 +57,8 @@ export function PdfWorkspace({
   onOpenVersions,
   onOpenMerge,
   onOpenMenu,
+  sidebarHidden,
+  onToggleSidebar,
 }: Props) {
   const [doc, setDoc] = useState<PdfDocument | null>(null)
   const [pages, setPages] = useState<Array<{ index: number; width: number; height: number; rotation: number; label: string }>>([])
@@ -65,7 +70,8 @@ export function PdfWorkspace({
   const [current, setCurrent] = useState(0)
   const [zoom, setZoom] = useState<number | 'fit'>('fit')
   const [containerWidth, setContainerWidth] = useState(900)
-  const [showThumbs, setShowThumbs] = useState(true)
+  const [showThumbs, setShowThumbs] = useState(false)
+  const [editMode, setEditMode] = useState(false)
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
@@ -247,6 +253,14 @@ export function PdfWorkspace({
         <button className="icon-btn ghost mobile-only" onClick={onOpenMenu} aria-label="Abrir menú">
           <Menu size={20} />
         </button>
+        <button
+          className="icon-btn ghost desktop-only"
+          onClick={onToggleSidebar}
+          title={sidebarHidden ? 'Mostrar lista de archivos' : 'Ocultar lista de archivos'}
+          aria-label={sidebarHidden ? 'Mostrar lista de archivos' : 'Ocultar lista de archivos'}
+        >
+          {sidebarHidden ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+        </button>
         <div className="doc-title">
           <span className="doc-icon">PDF</span>
           <div>
@@ -383,8 +397,27 @@ export function PdfWorkspace({
         </div>
 
         <div className="toolbar-group right">
+          <button
+            className={`btn ${editMode ? 'ghost active' : 'primary'} edit-toggle`}
+            onClick={() => {
+              setEditMode((prev) => !prev)
+              setSelected(null)
+            }}
+            disabled={!doc || scanned}
+            aria-pressed={editMode}
+            title={editMode ? 'Salir del modo edición' : 'Haz clic para editar el texto del PDF'}
+          >
+            <Pencil size={16} />
+            <span className="hide-mobile">{editMode ? 'Editando' : 'Editar PDF'}</span>
+          </button>
           {pending.length ? (
-            <button className="link-btn" onClick={() => setPending([])}>
+            <button
+              className="link-btn"
+              onClick={() => {
+                setPending([])
+                setSelected(null)
+              }}
+            >
               <Undo2 size={14} /> Descartar
             </button>
           ) : null}
@@ -431,6 +464,7 @@ export function PdfWorkspace({
                   scale={scale}
                   data={pageData[page.index]}
                   pending={pending.filter((item) => item.page === page.index)}
+                  editable={editMode}
                   selectedKey={selected && selected.page === page.index ? spanKey(page.index, selected.span) : null}
                   onNeedData={ensurePage}
                   onSelect={(index, span) => setSelected({ page: index, span })}
@@ -441,18 +475,6 @@ export function PdfWorkspace({
             </div>
           ) : null}
         </div>
-
-        <SpanInspector
-          file={file}
-          selected={selected}
-          pending={pending}
-          saving={saving}
-          onCommit={commitEdit}
-          onRemove={(key) => setPending((prev) => prev.filter((item) => item.key !== key))}
-          onClearAll={() => setPending([])}
-          onSave={saveEdits}
-          onClose={() => setSelected(null)}
-        />
       </div>
 
       <ConfirmDialog

@@ -5,7 +5,7 @@ import { api } from './api'
 import { compareVersions } from './format'
 import type { VersionInfo } from '../types'
 
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.3'
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.4'
 
 export function isNative(): boolean {
   try {

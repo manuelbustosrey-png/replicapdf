@@ -33,6 +33,7 @@ export default function App() {
   const [uploading, setUploading] = useState<{ name: string; percent: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarHidden, setSidebarHidden] = useState(true)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [versionsId, setVersionsId] = useState<string | null>(null)
   const [mergeOpen, setMergeOpen] = useState(false)
@@ -261,6 +262,8 @@ export default function App() {
             {...common}
             onOpenVersions={() => setVersionsId(selected.id)}
             onOpenMerge={() => setMergeOpen(true)}
+            sidebarHidden={sidebarHidden}
+            onToggleSidebar={() => setSidebarHidden((prev) => !prev)}
           />
         )
       case 'text':
@@ -278,7 +281,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarHidden ? 'sidebar-hidden' : ''}`}>
       <Sidebar
         files={files}
         selectedId={selectedId}
