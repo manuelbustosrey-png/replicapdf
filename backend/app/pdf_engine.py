@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -55,6 +57,15 @@ def _norm_font(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
+def _font_family(name: str) -> str:
+    """Nombre de familia sin sufijos de estilo ni prefijo de subconjunto."""
+    normalized = _norm_font(name)
+    for suffix in ("bolditalic", "italicbold", "italic", "oblique", "bold", "regular"):
+        if normalized.endswith(suffix) and len(normalized) > len(suffix):
+            return normalized[: -len(suffix)]
+    return normalized
+
+
 def _is_bold(name: str, flags: int) -> bool:
     n = (name or "").lower()
     return bool(flags & 16) or any(
@@ -68,14 +79,19 @@ def _is_italic(name: str, flags: int) -> bool:
 
 
 def _is_serif(name: str, flags: int) -> bool:
+    """El nombre manda: algunos PDFs marcan 'serif' incluso en fuentes sans."""
     n = (name or "").lower()
-    return bool(flags & 4) or any(
-        k in n for k in ("times", "serif", "georgia", "garamond", "book", "roman", "cambria")
-    )
+    if any(k in n for k in ("sans", "arial", "helvetica", "calibri", "nimbussans")):
+        return False
+    if any(k in n for k in ("times", "serif", "georgia", "garamond", "book", "roman", "cambria")):
+        return True
+    return bool(flags & 4)
 
 
 def _is_mono(name: str, flags: int) -> bool:
     n = (name or "").lower()
+    if any(k in n for k in ("sans", "serif")) and "mono" not in n:
+        return False
     return bool(flags & 8) or any(k in n for k in ("courier", "mono", "consol", "code"))
 
 
@@ -103,6 +119,103 @@ def _dejavu(name: str, flags: int) -> str | None:
         fname = f"DejaVuSans{suffix}.ttf"
     path = FONT_DIR / fname
     return str(path) if path.exists() else None
+
+
+# Fuentes del sistema que pueden sustituir a una fuente embebida parcial.
+# Es clave para subconjuntos (por ejemplo, un PDF con solo Calibri-Bold para
+# palabras concretas): si el usuario añade un dígito que el subconjunto no trae,
+# se usa la fuente completa del sistema en lugar de caer en Helvetica.
+_FAMILY_ALIASES: dict[str, tuple[str, ...]] = {
+    "calibri": ("calibri", "carlito"),
+    "carlito": ("carlito", "calibri"),
+    "nimbussans": ("nimbussans", "liberationsans", "arial", "helvetica"),
+    "arial": ("arial", "liberationsans", "nimbussans", "helvetica"),
+    "helvetica": ("helvetica", "nimbussans", "liberationsans", "arial"),
+    "liberationsans": ("liberationsans", "nimbussans", "arial", "helvetica"),
+    "times": ("times", "liberationserif", "nimbusromanno9", "dejavuserif"),
+    "timesroman": ("times", "liberationserif", "nimbusromanno9", "dejavuserif"),
+    "cambria": ("cambria", "liberationserif", "dejavuserif"),
+    "georgia": ("georgia", "liberationserif", "dejavuserif"),
+    "garamond": ("garamond", "liberationserif", "dejavuserif"),
+    "courier": ("courier", "liberationmono", "dejavusansmono"),
+    "consolas": ("consolas", "liberationmono", "dejavusansmono"),
+}
+
+
+@lru_cache(maxsize=1)
+def _system_font_paths() -> tuple[Path, ...]:
+    roots = [FONT_DIR]
+    if os.name == "nt":
+        roots.append(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts")
+    else:
+        roots.extend(
+            [
+                Path("/usr/share/fonts"),
+                Path("/usr/local/share/fonts"),
+                Path.home() / ".fonts",
+            ]
+        )
+    seen: set[str] = set()
+    paths: list[Path] = []
+    for root in roots:
+        if not root.exists():
+            continue
+        candidates = list(root.glob("*.[ot]tf")) + list(root.glob("**/*.[ot]tf"))
+        for path in candidates:
+            key = str(path).lower()
+            if key not in seen and path.is_file():
+                seen.add(key)
+                paths.append(path)
+    return tuple(paths)
+
+
+def _resolve_system_font(run: Run, text: str) -> ResolvedFont | None:
+    # Para Base14 el aliasing nativo es más fiel que cualquier fuente del sistema.
+    if _is_base14_name(run.font):
+        return None
+    want_bold = _is_bold(run.font, run.flags)
+    want_italic = _is_italic(run.font, run.flags)
+    want_family = _font_family(run.font)
+    aliases = _FAMILY_ALIASES.get(want_family, (want_family,))
+    original = run.text.rstrip()
+    best: tuple[float, str, Path, pymupdf.Font] | None = None
+
+    for path in _system_font_paths():
+        try:
+            font = pymupdf.Font(fontfile=str(path))
+            name = font.name or path.stem
+        except Exception:
+            continue
+        family = _font_family(name)
+        if family not in aliases:
+            continue
+        if _is_bold(name, 0) != want_bold or _is_italic(name, 0) != want_italic:
+            continue
+        if not _covers(font, text):
+            continue
+        width = _text_width(font, original, run.size)
+        if width is None:
+            continue
+        width_score = abs(width - run.ink_bbox.width) / max(run.ink_bbox.width, 0.1)
+        if width_score > 0.25:
+            continue
+        name_score = 0.0 if family == want_family else 0.05
+        score = width_score + name_score
+        if best is None or score < best[0]:
+            best = (score, name, path, font)
+
+    if best is None:
+        return None
+    _score, name, path, _font = best
+    digest = hashlib.md5(str(path).encode("utf-8")).hexdigest()[:10]
+    return ResolvedFont(
+        kind="system",
+        alias=f"RPS{digest}",
+        fontname=None,
+        fontfile=str(path),
+        width_factor=1.0,
+        exact=True,
+    )
 
 
 def _color_hex(color: Any) -> str:
@@ -328,7 +441,7 @@ def page_info(doc: pymupdf.Document) -> list[dict[str, Any]]:
 
 @dataclass
 class ResolvedFont:
-    kind: str  # "embedded" | "base14" | "dejavu"
+    kind: str  # "embedded" | "system" | "base14" | "dejavu"
     alias: str
     fontname: str | None
     fontfile: str | None
@@ -369,6 +482,18 @@ def _font_file_for_buffer(buf: bytes, ext: str) -> str:
     return str(path)
 
 
+def _is_base14_name(name: str) -> bool:
+    n = _norm_font(name)
+    return n in {
+        "helv", "hebo", "heit", "hebi",
+        "tiro", "tibo", "tiit", "tibi",
+        "cour", "cobo", "coit", "cobi",
+    } or any(
+        token in n
+        for token in ("helvetica", "times", "courier", "symbol", "zapfdingbats")
+    )
+
+
 def _covers(font: pymupdf.Font, text: str) -> bool:
     try:
         for ch in set(text):
@@ -400,9 +525,18 @@ def resolve_font(
     candidates = _embedded_candidates(doc, page, cache)
     target_width = run.ink_bbox.width
     original = run.text.rstrip()
+    want_bold = _is_bold(run.font, run.flags)
+    want_italic = _is_italic(run.font, run.flags)
+    want_family = _font_family(run.font)
 
     scored: list[tuple[float, str, bytes, str]] = []
     for basefont, buf, ext, _xref in candidates:
+        clean_name = _SUBSET_RE.sub("", basefont or "")
+        if _is_bold(clean_name, 0) != want_bold or _is_italic(clean_name, 0) != want_italic:
+            continue
+        family = _font_family(clean_name)
+        if family != want_family and family not in want_family and want_family not in family:
+            continue
         try:
             font = pymupdf.Font(fontbuffer=buf)
         except Exception:
@@ -412,9 +546,10 @@ def resolve_font(
         width = _text_width(font, original, run.size)
         if width is None:
             continue
-        score = abs(width - target_width) / max(target_width, 0.1)
-        if score < 0.08:
-            scored.append((score, basefont, buf, ext))
+        width_score = abs(width - target_width) / max(target_width, 0.1)
+        if width_score < 0.12:
+            name_penalty = 0.0 if family == want_family else 0.25
+            scored.append((width_score + name_penalty, basefont, buf, ext))
 
     if scored:
         scored.sort(key=lambda item: item[0])
@@ -429,6 +564,11 @@ def resolve_font(
             width_factor=1.0,
             exact=True,
         )
+
+    # El subconjunto embebido puede no contener los caracteres nuevos.
+    system = _resolve_system_font(run, text)
+    if system is not None:
+        return system
 
     base14 = _base14(run.font, run.flags)
     try:
@@ -524,10 +664,15 @@ def apply_text_edits(
                     resolved = ResolvedFont(
                         "base14", _base14(run.font, run.flags), _base14(run.font, run.flags), None, 1.0, False
                     )
-        if resolved.kind == "dejavu" and resolved.fontfile:
+        simple_font = resolved.kind in ("dejavu", "system") and bool(resolved.fontfile)
+        if simple_font and resolved.fontfile:
             if resolved.alias not in inserted_fonts:
                 try:
-                    page.insert_font(fontname=resolved.alias, fontfile=resolved.fontfile)
+                    page.insert_font(
+                        fontname=resolved.alias,
+                        fontfile=resolved.fontfile,
+                        set_simple=1,
+                    )
                     inserted_fonts.add(resolved.alias)
                 except Exception:
                     resolved = ResolvedFont(
@@ -586,6 +731,8 @@ def apply_text_edits(
             "color": color,
             "render_mode": 1 if run.type == 1 else 0,
         }
+        if simple_font:
+            kwargs["set_simple"] = 1
         if run.opacity < 0.999:
             kwargs["fill_opacity"] = run.opacity
         if morph is not None:
