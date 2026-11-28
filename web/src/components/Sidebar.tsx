@@ -61,6 +61,7 @@ interface Props {
   search: string
   onSearch: (value: string) => void
   onDelete: (file: FileItem) => void
+  onClearPdfs: () => void
   onRename: (file: FileItem) => void
   onVersions: (file: FileItem) => void
   onDownload: (file: FileItem) => void
@@ -77,6 +78,7 @@ function FileCard({
   onToggleMenu,
   onSelect,
   onDelete,
+  onQuickDelete,
   onRename,
   onVersions,
   onDownload,
@@ -87,6 +89,7 @@ function FileCard({
   onToggleMenu: () => void
   onSelect: () => void
   onDelete: () => void
+  onQuickDelete: () => void
   onRename: () => void
   onVersions: () => void
   onDownload: () => void
@@ -106,9 +109,19 @@ function FileCard({
           </span>
         </span>
       </button>
-      <button className="icon-btn ghost small file-more" onClick={onToggleMenu} aria-label="Opciones">
-        <MoreVertical size={16} />
-      </button>
+      <div className="file-actions">
+        <button
+          className="icon-btn ghost small file-trash"
+          onClick={onQuickDelete}
+          aria-label={`Eliminar ${file.name}`}
+          title="Eliminar"
+        >
+          <Trash2 size={15} />
+        </button>
+        <button className="icon-btn ghost small file-more" onClick={onToggleMenu} aria-label="Opciones">
+          <MoreVertical size={16} />
+        </button>
+      </div>
       {menuOpen ? (
         <div className="file-menu">
           <button onClick={onDownload}>
@@ -231,6 +244,10 @@ export function Sidebar(props: Props) {
                   setMenuId(null)
                   props.onDelete(file)
                 }}
+                onQuickDelete={() => {
+                  setMenuId(null)
+                  props.onDelete(file)
+                }}
                 onRename={() => {
                   setMenuId(null)
                   props.onRename(file)
@@ -249,6 +266,13 @@ export function Sidebar(props: Props) {
         </div>
 
         <div className="sidebar-foot">
+          <button
+            className="side-link danger"
+            onClick={props.onClearPdfs}
+            disabled={!props.files.some((file) => file.kind === 'pdf')}
+          >
+            <Trash2 size={16} /> Eliminar PDFs
+          </button>
           <button className="side-link" onClick={props.onOpenMerge}>
             <Layers3 size={16} /> Unir PDFs
           </button>

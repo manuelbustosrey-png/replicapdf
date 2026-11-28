@@ -114,8 +114,13 @@ h1, h2, h3, h4, p { margin: 0; }
 .file-name { display: block; font-size: 12.5px; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-meta { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #64748b; margin-top: 3px; white-space: nowrap; }
 .version-dot { color: #a5b4fc; background: rgba(99,102,241,.18); border-radius: 5px; padding: 0 4px; }
-.file-more { opacity: 0; flex: 0 0 auto; }
-.file-card:hover .file-more, .file-card.active .file-more { opacity: 1; }
+.file-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.file-more { opacity: 0; }
+.file-trash { opacity: .65; }
+.file-card:hover .file-more, .file-card.active .file-more, .file-more:focus-visible { opacity: 1; }
+.file-card:hover .file-trash, .file-card.active .file-trash, .file-trash:focus-visible { opacity: 1; }
+.file-trash:hover { color: var(--danger); }
+@media (hover: none) { .file-more { opacity: 1; } }
 .file-menu { position: absolute; right: 4px; top: 42px; width: 186px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 5px; z-index: 60; }
 .file-menu button { width: 100%; display: flex; align-items: center; gap: 9px; background: none; border: 0; border-radius: 7px; padding: 8px 9px; color: #334155; font-size: 12px; text-align: left; }
 .file-menu button:hover { background: var(--panel-2); }
@@ -125,6 +130,10 @@ h1, h2, h3, h4, p { margin: 0; }
 .sidebar-foot { border-top: 1px solid #24314a; padding-top: 10px; margin-top: 4px; }
 .side-link { width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: #94a3b8; padding: 8px 8px; border-radius: 8px; font-size: 12px; text-align: left; }
 .side-link:hover { background: #172033; color: #e2e8f0; }
+.side-link.danger { color: #f87171; }
+.side-link.danger:hover { background: rgba(239, 68, 68, .12); color: #fca5a5; }
+.side-link:disabled { opacity: .35; cursor: not-allowed; }
+.side-link:disabled:hover { background: none; color: #94a3b8; }
 .storage { display: flex; justify-content: space-between; color: #475569; font-size: 10px; padding: 10px 8px 2px; }
 .side-version { color: #334155; font-size: 10px; padding: 0 8px; }
 .sidebar-backdrop { display: none; }

@@ -40,6 +40,8 @@ export default function App() {
   const [renameTarget, setRenameTarget] = useState<FileItem | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<FileItem | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [clearPdfsOpen, setClearPdfsOpen] = useState(false)
+  const [clearingPdfs, setClearingPdfs] = useState(false)
   const [serverInfo, setServerInfo] = useState<{ version: string; notes: string } | null>(null)
   const [update, setUpdate] = useState<UpdateCheck | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
@@ -220,6 +222,29 @@ export default function App() {
     }
   }
 
+  async function confirmClearPdfs() {
+    const pdfs = files.filter((file) => file.kind === 'pdf')
+    if (!pdfs.length) return
+    setClearingPdfs(true)
+    let removed = 0
+    for (const file of pdfs) {
+      try {
+        await api.deleteFile(file.id)
+        removed += 1
+      } catch (err: any) {
+        pushToast(`No se pudo eliminar ${file.name}`, 'error', err?.message)
+      }
+    }
+    pushToast(
+      `${removed} PDF${removed === 1 ? '' : 's'} eliminado${removed === 1 ? '' : 's'}`,
+      removed ? 'success' : 'error',
+    )
+    setClearPdfsOpen(false)
+    setSelectedId(null)
+    await loadFiles()
+    setClearingPdfs(false)
+  }
+
   function renderWorkspace() {
     if (!selected) return null
     const common = {
@@ -265,6 +290,7 @@ export default function App() {
         search={search}
         onSearch={setSearch}
         onDelete={setDeleteTarget}
+        onClearPdfs={() => setClearPdfsOpen(true)}
         onRename={setRenameTarget}
         onVersions={(file) => setVersionsId(file.id)}
         onDownload={download}
@@ -387,6 +413,20 @@ export default function App() {
         busy={deleting}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void confirmDelete()}
+      />
+      <ConfirmDialog
+        open={clearPdfsOpen}
+        title="Eliminar PDFs registrados"
+        message={
+          <>
+            ¿Eliminar los <strong>{files.filter((file) => file.kind === 'pdf').length} PDF registrados</strong> y todas sus versiones? Los demás archivos no se tocan. Esta acción no se puede deshacer.
+          </>
+        }
+        confirmLabel="Eliminar todos los PDFs"
+        danger
+        busy={clearingPdfs}
+        onCancel={() => setClearPdfsOpen(false)}
+        onConfirm={() => void confirmClearPdfs()}
       />
 
       <Toasts items={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
