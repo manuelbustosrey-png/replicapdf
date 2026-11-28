@@ -35,7 +35,7 @@ CORS_ORIGINS = [
 ]
 
 # Datos públicos de actualización del APK (GitHub Releases).
-GITHUB_REPO = os.environ.get("GITHUB_REPO", "")
+GITHUB_REPO = os.environ.get("GITHUB_REPO", "manuelbustosrey-png/replicapdf")
 APK_URL = os.environ.get("APK_URL", "")
 
 for _directory in (DATA_DIR, FILES_DIR, TMP_DIR):
